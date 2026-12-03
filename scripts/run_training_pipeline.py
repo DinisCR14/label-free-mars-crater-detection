@@ -27,6 +27,7 @@ class PipelineConfig:
     thresholds: tuple[float, ...] = (0.70, 0.65, 0.60)
     num_gpus: int = 1
     detections_per_image: int = 30
+    seed: int = -1
     python_executable: str = "python"
 
 
@@ -103,6 +104,8 @@ class TrainingPipeline:
         elif dataset_name is not None:
             command.extend(["--train-dataset", dataset_name])
         command.extend([
+            "SEED",
+            str(self.config.seed),
             "MODEL.WEIGHTS",
             str(weights),
             "OUTPUT_DIR",
@@ -185,6 +188,12 @@ def main() -> None:
         help="Comma-separated self-training confidence thresholds by round.",
     )
     parser.add_argument("--num-gpus", type=int, default=1)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=-1,
+        help="Detectron2 random seed; -1 preserves nondeterministic seeding.",
+    )
     parser.add_argument("--python-executable", default="python")
     parser.add_argument(
         "--initial-only",
@@ -240,6 +249,7 @@ def main() -> None:
         output_root=args.output_root.resolve(),
         thresholds=thresholds,
         num_gpus=args.num_gpus,
+        seed=args.seed,
         python_executable=args.python_executable,
     )
     TrainingPipeline(config, dry_run=args.dry_run).run(initial_only=args.initial_only)

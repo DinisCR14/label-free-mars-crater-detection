@@ -419,6 +419,36 @@ Compare the resulting checkpoint on the fixed validation set before starting
 self-training. Do not use validation or test reference annotations as
 training labels.
 
+#### Reproducible multi-seed robustness runs
+
+Use the robustness orchestrator when evaluating training variability. It
+samples unique run seeds from a recorded master seed, assigns runs to GPUs in
+round-robin order, copies the fixed initial pseudo-labels into isolated run
+directories, and writes `experiment.json` before launching detached screens:
+
+```bash
+.venv-cutler/bin/python scripts/run_robustness_experiment.py \
+  --runs 5 \
+  --master-seed 20261203 \
+  --experiment-root /home/dcortereal/datasets/robustness/large-hybrid-conf075-official \
+  --dataset-root /home/dcortereal/datasets/large-only-hybrid-confidence075-training-balanced-70-15-15 \
+  --initial-weights /home/dcortereal/models/dino_RN50_pretrain_d2_format.pkl \
+  --standard-loss-config third_party/CutLER/cutler/model_zoo/configs/CutLER-CraterDataset/cascade_mask_rcnn_R_50_FPN_final.yaml \
+  --python-executable .venv-cutler/bin/python \
+  --gpus 0,1
+```
+
+For exact reproduction, provide an explicit list instead:
+
+```bash
+--seeds 0,1,2,3,4
+```
+
+The manifest records every seed, GPU, command, screen, and log path. Each run
+has its own annotations and training output directory. The orchestrator does
+not perform locked-test evaluation; evaluate completed checkpoints on
+validation first and aggregate the results before authorizing any test run.
+
 #### Controlled augmentation experiment: disable copy-paste
 
 High-confidence triage indicates that the detector has both inherited
