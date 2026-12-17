@@ -8,7 +8,6 @@ import os
 import random
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -54,13 +53,20 @@ def build_run_specs(seeds: list[int], gpus: list[str]) -> list[RunSpec]:
 
 
 def _copy_initial_annotations(dataset_root: Path, run_root: Path) -> Path:
-    source = dataset_root / "annotations" / "train_initial.json"
-    if not source.is_file():
-        raise FileNotFoundError(f"Initial annotations do not exist: {source}")
-    destination = run_root / "annotations" / source.name
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, destination)
-    return destination
+    annotation_root = dataset_root / "annotations"
+    filenames = (
+        "train_initial.json",
+        "val_truegt.json",
+        "test_truegt_clipped.json",
+    )
+    destination_root = run_root / "annotations"
+    destination_root.mkdir(parents=True, exist_ok=True)
+    for filename in filenames:
+        source = annotation_root / filename
+        if not source.is_file():
+            raise FileNotFoundError(f"Required annotation does not exist: {source}")
+        shutil.copy2(source, destination_root / filename)
+    return destination_root / "train_initial.json"
 
 
 def _pipeline_command(

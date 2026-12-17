@@ -1,6 +1,12 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from scripts.run_robustness_experiment import build_run_specs, generate_seeds
+from scripts.run_robustness_experiment import (
+    _copy_initial_annotations,
+    build_run_specs,
+    generate_seeds,
+)
 
 
 class RobustnessExperimentTests(unittest.TestCase):
@@ -33,6 +39,26 @@ class RobustnessExperimentTests(unittest.TestCase):
     def test_duplicate_explicit_seeds_are_rejected(self) -> None:
         with self.assertRaises(ValueError):
             generate_seeds(runs=None, master_seed=None, explicit_seeds=[2, 2])
+
+    def test_isolated_run_copies_all_registered_reference_annotations(self) -> None:
+        with TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "dataset" / "annotations"
+            source.mkdir(parents=True)
+            for filename in (
+                "train_initial.json",
+                "val_truegt.json",
+                "test_truegt_clipped.json",
+            ):
+                (source / filename).write_text("{}\n")
+
+            initial = _copy_initial_annotations(root / "dataset", root / "run")
+
+            self.assertEqual(initial.name, "train_initial.json")
+            self.assertEqual(
+                sorted(path.name for path in (root / "run" / "annotations").iterdir()),
+                ["test_truegt_clipped.json", "train_initial.json", "val_truegt.json"],
+            )
 
 
 if __name__ == "__main__":
