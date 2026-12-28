@@ -1294,3 +1294,43 @@ authorize a new test evaluation. The machine-readable comparison is external
 at:
 
 `/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/validation-comparison.json`
+
+#### Final five-seed locked-test comparison
+
+After the validation and protocol were frozen, all five official large-hybrid
+checkpoints were evaluated once on the locked test split. The test run used
+the final standard-loss configuration and `100` detections per image. No test
+result was used to select a checkpoint, threshold, or method variant.
+
+The hybrid values below are five-seed means with two-sided 95% t confidence
+intervals (`n=5`, `df=4`). The supervised comparator is the existing single
+test run on the same split and protocol, so it does not have a seed-level
+confidence interval.
+
+| Policy | AP | AP50 | AP75 | AP small | AP medium | AP large |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Large hybrid, five-seed mean (95% CI) | 27.26 (26.28–28.25) | 55.93 (55.36–56.50) | 22.85 (20.97–24.73) | 25.63 (24.55–26.72) | 50.82 (49.42–52.22) | 25.52 (24.35–26.69) |
+| Supervised, existing single run | 37.12 | 67.55 | 34.30 | 34.61 | 63.16 | 43.27 |
+
+Using custom crater-area bins, the hybrid means are AP small `15.89`
+(`14.94–16.84`), medium `45.51` (`43.87–47.15`), and large `45.28`
+(`43.87–46.69`). The corresponding supervised values are `24.57`, `53.37`,
+and `59.62`.
+
+The frozen protocol and checkpoint/configuration hashes are recorded at:
+
+`/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/test-inference-protocol.json`
+
+The five-seed test summary is at:
+
+`/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/metrics-test-combined/test-robustness-summary.json`
+
+The combined machine-readable table and plots, containing all five hybrid
+seeds and the supervised comparator, are at:
+
+`/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/metrics-test-combined`
+
+This is a scientifically useful final comparison, but the uncertainty is
+asymmetric: the label-free method has five test seeds while the supervised
+comparator has one. A fully symmetric robustness claim would still require
+five matched supervised training seeds and test evaluations.
