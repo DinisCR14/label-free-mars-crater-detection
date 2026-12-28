@@ -1181,12 +1181,16 @@ the geometry or the candidate prediction set requires a new score cache.
 
 ## Next steps
 
-1. Freeze the selected large-hybrid policy, manifests, splits, annotation
-   provenance, configurations, environment versions, and evaluation protocol.
-2. Establish the matched supervised comparator and preserve the locked test
-   result as the single reported evaluation for this policy.
-3. Run multi-seed robustness experiments and report uncertainty intervals,
-   followed by the planned external benchmark and catalogue comparisons.
+1. Complete the reproducibility package by recording the remaining environment
+   versions and checkpoint/configuration hashes alongside the external reports.
+2. Keep the existing locked-test result as the selected-policy test result;
+   do not run another test evaluation unless a new comparison is explicitly
+   frozen and justified by validation evidence.
+3. Collect and document the Mars Bench and Marsdo16k benchmark sources, then
+   normalize their imagery, coordinate, annotation, size, split, and metric
+   conventions before comparing results.
+4. Collect the Robbins and Hynek catalogue versions, including the 2020
+   update, and complete the planned catalogue comparison.
 
 ## Long-term J-STARS research roadmap
 
@@ -1219,3 +1223,74 @@ experiments, perform latitude analysis, and then add external benchmark
 comparisons. All comparisons must preserve the manifest-based mapping,
 spatial split policy, and strict separation between training pseudo-labels and
 evaluation reference annotations.
+
+### Official large-hybrid robustness validation
+
+The five official seeds for the selected Grounded SAM FBWR-1500 cumulative
+detector augmented with non-overlapping custom-large SAM 3 detections at
+confidence `>= 0.75` were evaluated on the balanced validation split only.
+Inference used `100` detections per image and the final standard-loss
+checkpoints under:
+
+`/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2`
+
+The validation predictions, per-seed COCO reports, and aggregate report are
+stored externally under:
+
+`/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/metrics-val-by-seed`
+
+The aggregate report uses a two-sided 95% t interval across the five
+independent seeds (`n=5`, `df=4`). Values below are mean AP with the 95%
+confidence interval; size columns are small/medium/large.
+
+| Protocol | AP | AP50 | AP75 | AP small | AP medium | AP large |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard COCO | 26.69 (25.66–27.72) | 54.83 (54.46–55.20) | 22.04 (20.21–23.88) | 24.90 (23.68–26.13) | 51.20 (49.81–52.59) | 27.17 (25.85–28.50) |
+| Custom bbox area | 26.69 (25.66–27.72) | 54.83 (54.46–55.20) | 22.04 (20.21–23.88) | 15.19 (14.24–16.14) | 45.12 (43.39–46.84) | 46.17 (44.78–47.56) |
+
+This pass did not load or evaluate the locked test annotations. The complete
+per-seed standard and custom size metrics, recalls, source paths, and
+confidence-interval calculation are in
+`robustness-summary.json` in the external metrics directory.
+
+#### Latitude-stratified validation
+
+The same five validation prediction sets were stratified into the established
+20-degree latitude bands. Standard AP and AP50 below are five-seed means; the
+operating-point F1 is a supplementary diagnostic at fixed score threshold
+`0.50` and bbox IoU `0.50`. No confidence threshold had previously been frozen
+for the large-hybrid policy, so this threshold was not used for test selection.
+
+| Latitude band | Validation images | Reference craters | AP | AP50 | Fixed-threshold F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `-70` to `-50` | 357 | 13,758 | 25.88 | 51.81 | 57.00 |
+| `-50` to `-30` | 0 | 0 | — | — | — |
+| `-30` to `-10` | 537 | 31,783 | 29.54 | 60.08 | 65.82 |
+| `-10` to `+10` | 179 | 6,755 | 24.04 | 54.97 | 61.03 |
+| `+10` to `+30` | 358 | 13,618 | 24.52 | 53.26 | 59.16 |
+| `+30` to `+50` | 148 | 2,937 | 26.03 | 43.52 | 48.76 |
+| `+50` to `+70` | 203 | 3,735 | 20.51 | 38.69 | 44.60 |
+
+The complete band counts, standard/custom size metrics, per-seed values, and
+intervals are stored at:
+
+`/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/latitude-operating-metrics/latitude-operating-aggregate.json`
+
+#### Matched supervised validation comparison
+
+The existing supervised validation result was verified against the same
+balanced validation manifest fingerprint and 1,782-image split. It uses the
+same COCO bbox evaluator and custom bbox-area protocol, but is a single
+validation run rather than a five-seed robustness estimate:
+
+| Policy | AP | AP50 | AP75 | Standard AP small / medium / large |
+| --- | ---: | ---: | ---: | --- |
+| Large hybrid, five-seed mean | 26.69 (25.66–27.72) | 54.83 (54.46–55.20) | 22.04 (20.21–23.88) | 24.90 / 51.20 / 27.17 |
+| Supervised, existing run | 36.34 | 66.94 | 33.03 | 33.78 / 62.58 / 44.07 |
+
+The supervised comparator is substantially stronger on validation, especially
+for medium and large craters. This comparison is validation-only and does not
+authorize a new test evaluation. The machine-readable comparison is external
+at:
+
+`/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/validation-comparison.json`
