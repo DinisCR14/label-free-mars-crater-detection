@@ -27,6 +27,7 @@ class PipelineConfig:
     thresholds: tuple[float, ...] = (0.70, 0.65, 0.60)
     num_gpus: int = 1
     detections_per_image: int = 30
+    seed: int = -1
     python_executable: str = "python"
 
 
@@ -48,12 +49,14 @@ class TrainingPipeline:
     def _resolve_python_executable(executable: str) -> str:
         executable_path = Path(executable).expanduser()
         if executable_path.is_absolute() or executable_path.parent != Path("."):
-            resolved = executable_path.resolve()
+            # Preserve virtual-environment symlinks so subprocesses keep that
+            # interpreter's site-packages.
+            resolved = Path(os.path.abspath(executable_path))
         else:
             located = shutil.which(executable)
             if located is None:
                 raise FileNotFoundError(f"Python executable not found: {executable}")
-            resolved = Path(located).resolve()
+            resolved = Path(os.path.abspath(located))
         if not resolved.is_file():
             raise FileNotFoundError(f"Python executable not found: {resolved}")
         return str(resolved)
@@ -62,7 +65,12 @@ class TrainingPipeline:
         print("$ " + " ".join(command))
         if not self.dry_run:
             environment = os.environ.copy()
-            python_path = [str(self.config.cutler_root), environment.get("PYTHONPATH", "")]
+            python_path = [
+                str(self.config.cutler_root),
+                str(self.config.cutler_root / "cutler"),
+                str(self.config.cutler_root / "detectron2"),
+                environment.get("PYTHONPATH", ""),
+            ]
             environment["PYTHONPATH"] = os.pathsep.join(path for path in python_path if path)
             environment["CRATER_DATASET_ROOT"] = str(self.config.dataset_root)
             environment["CRATER_ANNOTATIONS_DIR"] = str(self.config.annotations_dir)
@@ -96,6 +104,8 @@ class TrainingPipeline:
         elif dataset_name is not None:
             command.extend(["--train-dataset", dataset_name])
         command.extend([
+            "SEED",
+            str(self.config.seed),
             "MODEL.WEIGHTS",
             str(weights),
             "OUTPUT_DIR",
@@ -103,7 +113,7 @@ class TrainingPipeline:
         ])
         return command
 
-    def run(self) -> None:
+    def run(self, *, initial_only: bool = False) -> None:
         initial_dir = self.config.output_root / "initial-training"
         self._run(self._train_net_command(
             self.config.base_config,
@@ -111,6 +121,9 @@ class TrainingPipeline:
             self.config.initial_weights,
             dataset_name="crater_dataset_train",
         ))
+        if initial_only:
+            return
+
         previous_annotations = self.config.initial_annotations
         previous_weights = initial_dir / "model_final.pth"
 
@@ -169,10 +182,38 @@ def main() -> None:
     parser.add_argument("--initial-weights", type=Path, required=True)
     parser.add_argument("--annotations-dir", type=Path, required=True)
     parser.add_argument("--output-root", type=Path, required=True)
+    parser.add_argument(
+        "--thresholds",
+        default="0.70,0.65,0.60",
+        help="Comma-separated self-training confidence thresholds by round.",
+    )
     parser.add_argument("--num-gpus", type=int, default=1)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=-1,
+        help="Detectron2 random seed; -1 preserves nondeterministic seeding.",
+    )
     parser.add_argument("--python-executable", default="python")
+    parser.add_argument(
+        "--initial-only",
+        action="store_true",
+        help="Run initial detector training and stop before self-training.",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    try:
+        thresholds = tuple(
+            float(value.strip())
+            for value in args.thresholds.split(",")
+            if value.strip()
+        )
+    except ValueError as error:
+        parser.error(f"--thresholds must be comma-separated numbers: {error}")
+    if not thresholds:
+        parser.error("--thresholds must contain at least one value")
+    if any(value < 0.0 or value > 1.0 for value in thresholds):
+        parser.error("--thresholds values must be between 0.0 and 1.0")
 
     cutler_root = (
         args.cutler_root
@@ -206,10 +247,12 @@ def main() -> None:
         initial_weights=args.initial_weights.resolve(),
         annotations_dir=args.annotations_dir.resolve(),
         output_root=args.output_root.resolve(),
+        thresholds=thresholds,
         num_gpus=args.num_gpus,
+        seed=args.seed,
         python_executable=args.python_executable,
     )
-    TrainingPipeline(config, dry_run=args.dry_run).run()
+    TrainingPipeline(config, dry_run=args.dry_run).run(initial_only=args.initial_only)
 
 
 if __name__ == "__main__":

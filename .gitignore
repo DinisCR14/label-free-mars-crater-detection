@@ -15,6 +15,7 @@ htmlcov/
 
 # Virtual environments and local configuration
 .venv/
+.venv-cutler/
 venv/
 env/
 ENV/
@@ -22,6 +23,7 @@ ENV/
 .env.*
 .vscode/
 .idea/
+AGENTS.md
 
 # Operating-system and notebook artifacts
 .DS_Store
