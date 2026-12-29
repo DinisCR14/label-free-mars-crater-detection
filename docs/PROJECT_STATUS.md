@@ -1183,9 +1183,9 @@ the geometry or the candidate prediction set requires a new score cache.
 
 1. Complete the reproducibility package by recording the remaining environment
    versions and checkpoint/configuration hashes alongside the external reports.
-2. Keep the existing locked-test result as the selected-policy test result;
-   do not run another test evaluation unless a new comparison is explicitly
-   frozen and justified by validation evidence.
+2. Use the matched five-seed supervised evaluation as the symmetric comparator
+   for the selected label-free policy; its locked-test evaluation is complete
+   under the frozen protocol.
 3. Collect and document the Mars Bench and Marsdo16k benchmark sources, then
    normalize their imagery, coordinate, annotation, size, split, and metric
    conventions before comparing results.
@@ -1330,7 +1330,44 @@ seeds and the supervised comparator, are at:
 
 `/home/dcortereal/datasets/robustness/large-hybrid-conf075-official-v2/metrics-test-combined`
 
-This is a scientifically useful final comparison, but the uncertainty is
-asymmetric: the label-free method has five test seeds while the supervised
-comparator has one. A fully symmetric robustness claim would still require
-five matched supervised training seeds and test evaluations.
+### Matched five-seed supervised robustness
+
+The matched supervised comparator was trained with the canonical reference
+annotations on the same balanced split, using the same architecture, initial
+weights, 40,000-iteration budget, preprocessing, and final standard-loss
+configuration. Seeds `0` through `4` were assigned across GPUs `0` and `1`.
+Training and validation used no locked-test annotations.
+
+Validation inference was run after all checkpoints completed, using
+`TEST.DETECTIONS_PER_IMAGE=100`. The five-seed mean and two-sided 95% t
+confidence intervals are:
+
+| Protocol | AP | AP50 | AP75 | AP small | AP medium | AP large |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard COCO | 36.55 (36.28–36.81) | 67.60 (67.03–68.18) | 33.02 (32.82–33.23) | 34.01 (33.69–34.34) | 62.70 (62.42–62.98) | 44.12 (43.63–44.61) |
+| Custom bbox area | 36.55 (36.28–36.81) | 67.60 (67.03–68.18) | 33.02 (32.82–33.23) | 24.15 (23.80–24.51) | 53.12 (52.61–53.63) | 59.63 (59.30–59.96) |
+
+After validation and protocol freezing, all five supervised checkpoints were
+evaluated once on the locked test split. The test mean and two-sided 95% t
+confidence intervals are:
+
+| Protocol | AP | AP50 | AP75 | AP small | AP medium | AP large |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standard COCO | 37.24 (36.98–37.51) | 68.00 (67.43–68.58) | 34.32 (34.02–34.61) | 34.80 (34.51–35.09) | 63.13 (62.74–63.51) | 43.35 (42.75–43.94) |
+| Custom bbox area | 37.24 (36.98–37.51) | 68.00 (67.43–68.58) | 34.32 (34.02–34.61) | 24.60 (24.18–25.01) | 53.72 (53.21–54.23) | 59.60 (59.31–59.88) |
+
+The frozen evaluation protocol, checkpoint hashes, and dataset hashes are
+recorded at:
+
+`/home/dcortereal/datasets/robustness/supervised-balanced-70-15-15-official/evaluation-protocol.json`
+
+The per-seed metrics, confidence intervals, and plots are stored externally
+under:
+
+`/home/dcortereal/datasets/robustness/supervised-balanced-70-15-15-official/metrics-val`
+
+`/home/dcortereal/datasets/robustness/supervised-balanced-70-15-15-official/metrics-test`
+
+This completes the symmetric five-seed comparison. The remaining work is
+publication analysis: uncertainty reporting at the image/tile level,
+latitude-stratified results, catalogue sensitivity, and benchmark comparison.
