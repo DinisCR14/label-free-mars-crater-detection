@@ -10,7 +10,10 @@ The repository is intended to support reproducible research experiments. Dataset
 
 ## Paper
 
-This work was presented at **IGARSS 2026**. The paper is available in the repository as [IGARSS26_Paper.pdf](docs/IGARSS26_Paper.pdf).
+This work was presented at **IGARSS 2026** and is published in the
+[IEEE Xplore Digital Library](https://ieeexplore.ieee.org/document/11730535).
+The paper is also available in the repository as
+[IGARSS26_Paper.pdf](docs/IGARSS26_Paper.pdf).
 
 For the current experiment state, verified external artifacts, annotation
 policy, and next pipeline steps, see
@@ -614,7 +617,12 @@ Dataset registration is configured through the environment variables set by `scr
 
 ## Citation
 
-If you use this software, please cite the associated IGARSS 2026 paper. The paper was presented at IGARSS 2026; its PDF is available in [docs/IGARSS26_Paper.pdf](docs/IGARSS26_Paper.pdf). GitHub citation metadata is available in [CITATION.cff](CITATION.cff), and a BibTeX entry is available in [docs/citation.bib](docs/citation.bib).
+If you use this software, please cite the associated IGARSS 2026 paper. The
+paper was presented at IGARSS 2026 and is published in
+[IEEE Xplore](https://ieeexplore.ieee.org/document/11730535); its PDF is
+available in [docs/IGARSS26_Paper.pdf](docs/IGARSS26_Paper.pdf). GitHub
+citation metadata is available in [CITATION.cff](CITATION.cff), and a BibTeX
+entry is available in [docs/citation.bib](docs/citation.bib).
 
 ## License and Acknowledgments
 
