@@ -1370,4 +1370,83 @@ under:
 
 This completes the symmetric five-seed comparison. The remaining work is
 publication analysis: uncertainty reporting at the image/tile level,
-latitude-stratified results, catalogue sensitivity, and benchmark comparison.
+latitude-stratified results, and benchmark compatibility documentation.
+
+### Final-paper analysis package
+
+The reusable analysis entry point is
+[`tools/evaluation/build_final_paper_analysis.py`](../tools/evaluation/build_final_paper_analysis.py).
+It consumes only the stored prediction JSONs and machine-readable reports; it
+does not train, select checkpoints, tune thresholds, or evaluate new locked
+test predictions. Generated tables, plots, bootstrap output, and benchmark
+notes are external under:
+
+`/home/dcortereal/datasets/robustness/final-paper-analysis`
+
+The unified comparison report contains per-seed standard COCO and custom
+crater-area AP/AP50/AP75/size metrics, means, sample standard deviations,
+two-sided five-seed t intervals, and paired supervised-minus-label-free seed
+differences:
+
+`/home/dcortereal/datasets/robustness/final-paper-analysis/unified_comparison.json`
+
+The final locked-test headline means (95% seed-level t CI) are:
+
+| Method | AP | AP50 | AP75 | Standard AP small / medium / large |
+| --- | ---: | ---: | ---: | --- |
+| Label-free hybrid | 27.26 (26.28–28.25) | 55.93 (55.36–56.50) | 22.85 (20.97–24.73) | 25.63 / 50.82 / 25.52 |
+| Supervised | 37.24 (36.98–37.51) | 68.00 (67.43–68.58) | 34.32 (34.02–34.61) | 34.80 / 63.13 / 43.35 |
+
+The corresponding custom crater-area means are label-free
+`15.89 / 45.51 / 45.28` and supervised `24.60 / 53.72 / 59.60` for
+small/medium/large. These are descriptive locked-test results only; they did
+not influence method, checkpoint, or threshold selection.
+
+Validation latitude comparison, including image/reference-crater counts,
+per-seed AP/AP50/AP75, standard and custom size metrics, and fixed
+score-`0.50`/IoU-`0.50` precision, recall, and F1, is at:
+
+`/home/dcortereal/datasets/robustness/final-paper-analysis/latitude_validation_comparison.json`
+
+Latitude results are validation-only. The empty `-50` to `-30` degree band is
+reported as empty rather than imputed. The label-free latitude values reuse
+the existing five-seed report, while supervised latitude values are computed
+from the stored supervised validation predictions on the same image mapping.
+
+The generated publication plots are:
+
+- `plots/overall_ap_ci.png`
+- `plots/standard_coco_size_ap_ci.png`
+- `plots/custom_crater_area_ap_ci.png`
+- `plots/per_seed_robustness.png`
+- `plots/paired_seed_differences.png`
+- `plots/ap_vs_iou_five_seed.png`
+- `plots/precision_recall_five_seed.png`
+- `plots/latitude_ap_ci.png`
+- `plots/latitude_ap50_ci.png`
+
+Plots distinguish individual seeds from five-seed means and show seed-level
+95% intervals where applicable.
+
+The image-level uncertainty report is:
+
+`/home/dcortereal/datasets/robustness/final-paper-analysis/bootstrap_validation_f1.json`
+
+It uses 1,000 paired bootstrap replicates of complete validation images/tiles,
+resampling the same image IDs for both methods and preserving all craters and
+predictions within each sampled tile. The reported statistic is the mean
+across the five seeds of greedy F1 at fixed score `>=0.50` and bbox IoU
+`>=0.50`; it is separate from seed-level COCO uncertainty and was not used
+for tuning or selection.
+
+Benchmark compatibility screening is recorded at:
+
+`/home/dcortereal/datasets/robustness/final-paper-analysis/benchmark-compatibility.json`
+
+Mars-Bench is a heterogeneous 20-dataset benchmark spanning orbital and rover
+imagery, several tasks, targets, resolutions, splits, and metrics; its
+normalized detection reporting is not directly comparable to this study's
+COCO bbox protocol without reproducing a compatible crater subset. No
+authoritative source for the exact name “Marsdo16k” was found in the
+screening sources, so no numerical comparison is reported. No catalogue
+sensitivity analysis is planned or performed.
