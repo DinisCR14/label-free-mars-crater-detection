@@ -27,6 +27,12 @@ from tools.evaluation.evaluate_coco_bbox import (
     _run_evaluation,
     _with_bbox_areas,
 )
+from tools.evaluation.plot_bbox_diagnostics import (
+    METRIC_ORDER,
+    SIZE_ORDER,
+    _annotations_by_image,
+    evaluate_model,
+)
 
 
 SEEDS = tuple(range(5))
@@ -508,8 +514,10 @@ def plot_curves(
             pr_curves[method].append(evaluator.eval["precision"][5, :, 0, 0, 2])
             recall = np.asarray(evaluator.params.recThrs)
             iou = np.asarray(evaluator.params.iouThrs)
-    colors = {"label_free_hybrid": "#2563eb", "supervised": "#dc2626"}
-    labels = {"label_free_hybrid": "Label-free hybrid", "supervised": "Supervised"}
+    colors = {"label_free": "#2563eb", "supervised": "#dc2626"}
+    labels = {"label_free": "Label-free", "supervised": "Supervised"}
+    ap_curves = {"label_free": ap_curves.pop("label_free_hybrid"), **ap_curves}
+    pr_curves = {"label_free": pr_curves.pop("label_free_hybrid"), **pr_curves}
     figure, axis = plt.subplots(figsize=(8, 5))
     for method, curves in ap_curves.items():
         array = np.vstack(curves)
@@ -542,13 +550,102 @@ def plot_curves(
     plt.close(figure)
 
 
+def plot_greedy_iou_curves(
+    gt_path: Path,
+    prediction_paths: dict[str, list[Path]],
+    output_dir: Path,
+) -> None:
+    """Plot seed-aware greedy precision, recall, and F1 versus IoU."""
+    gt = read_json(gt_path)
+    grouped_ground_truth = _annotations_by_image(gt)
+    thresholds = [float(value) for value in np.arange(0.1, 1.0, 0.1)]
+    evaluated: dict[str, dict[str, list[dict[str, list[float]]]]] = {}
+    for method, paths in prediction_paths.items():
+        evaluated[method] = {"all": [], **{size: [] for size in SIZE_ORDER}}
+        for path in paths:
+            grouped_predictions = _annotations_by_image(
+                {"annotations": read_json(path)}
+            )
+            for size in ("all", *SIZE_ORDER):
+                evaluated[method][size].append(
+                    evaluate_model(
+                        grouped_ground_truth,
+                        grouped_predictions,
+                        thresholds,
+                        size=None if size == "all" else size,
+                    )
+                )
+
+    colors = {"label_free": "#2563eb", "supervised": "#dc2626"}
+    labels = {"label_free": "Label-free", "supervised": "Supervised"}
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for sizes, filename, title in (
+        (("all",), "greedy_bbox_metrics_all_five_seed.png", "All detections"),
+        (
+            SIZE_ORDER,
+            "greedy_bbox_metrics_by_size_five_seed.png",
+            "By ground-truth crater size",
+        ),
+    ):
+        figure, axes = plt.subplots(
+            len(sizes),
+            len(METRIC_ORDER),
+            squeeze=False,
+            figsize=(15, 4 * len(sizes)),
+        )
+        for row, size in enumerate(sizes):
+            for column, metric in enumerate(METRIC_ORDER):
+                axis = axes[row, column]
+                for method, method_values in evaluated.items():
+                    values = np.asarray(
+                        [seed_values[metric] for seed_values in method_values[size]]
+                    )
+                    for seed_values in values:
+                        axis.plot(
+                            thresholds,
+                            seed_values,
+                            color=colors[method],
+                            alpha=0.2,
+                            linewidth=1,
+                        )
+                    mean = values.mean(axis=0)
+                    standard_error = values.std(axis=0, ddof=1) / math.sqrt(len(SEEDS))
+                    half_width = T_CRITICAL_95_DF4 * standard_error
+                    axis.plot(
+                        thresholds,
+                        mean,
+                        color=colors[method],
+                        linewidth=2.5,
+                        label=f"{labels[method]} five-seed mean",
+                    )
+                    axis.fill_between(
+                        thresholds,
+                        mean - half_width,
+                        mean + half_width,
+                        color=colors[method],
+                        alpha=0.12,
+                        label=f"{labels[method]} 95% CI",
+                    )
+                axis.set_title(f"{metric.title()} ({size})")
+                axis.set_xlabel("IoU threshold")
+                axis.set_ylabel(metric.title())
+                axis.set_ylim(0, 1.05)
+                axis.grid(True, alpha=0.3)
+                axis.legend()
+        figure.suptitle(title)
+        figure.tight_layout()
+        figure.savefig(output_dir / filename, dpi=250)
+        plt.close(figure)
+
+
 def plot_latitude(latitude: dict[str, Any], output_dir: Path) -> None:
     """Plot latitude-band AP and fixed operating-point metrics."""
     output_dir.mkdir(parents=True, exist_ok=True)
     bands = [name for name, _, _ in BANDS]
     labels = [name.removeprefix("lat_").replace("_", " to ") for name in bands]
-    colors = {"label_free_hybrid": "#2563eb", "supervised": "#dc2626"}
-    names = {"label_free_hybrid": "Label-free hybrid", "supervised": "Supervised"}
+    colors = {"label_free": "#2563eb", "supervised": "#dc2626"}
+    names = {"label_free": "Label-free", "supervised": "Supervised"}
+    latitude["methods"]["label_free"] = latitude["methods"].pop("label_free_hybrid")
     for metric, filename, title in (
         ("AP", "latitude_ap_ci.png", "Validation AP by latitude band"),
         ("AP50", "latitude_ap50_ci.png", "Validation AP50 by latitude band"),
@@ -556,14 +653,10 @@ def plot_latitude(latitude: dict[str, Any], output_dir: Path) -> None:
         figure, axis = plt.subplots(figsize=(11, 5))
         x = np.arange(len(bands))
         for method in latitude["methods"]:
-            values = [
-                latitude["methods"][method][band]["aggregate"]["standard_coco"][metric]
-                for band in bands
-            ]
-            values = [
-                value["all"][metric] if "all" in value else value
-                for value in values
-            ]
+            values = []
+            for band in bands:
+                standard = latitude["methods"][method][band]["aggregate"]["standard_coco"]
+                values.append(standard["all"][metric] if "all" in standard else standard[metric])
             mean = np.array([item["mean"] for item in values])
             low = np.array([item["ci95_low"] for item in values])
             high = np.array([item["ci95_high"] for item in values])
@@ -590,7 +683,7 @@ def plot_summary(comparison: dict[str, Any], output_dir: Path) -> None:
         x = np.arange(len(metric_names))
         width = 0.36
         figure, axis = plt.subplots(figsize=(10, 5))
-        for offset, (method, key) in enumerate((("Label-free hybrid", "per_seed"), ("Supervised", "supervised_per_seed"))):
+        for offset, (method, key) in enumerate((("Label-free", "per_seed"), ("Supervised", "supervised_per_seed"))):
             values = [validation[key][f"seed-{seed}"][protocol][metric] for metric in metric_names for seed in []]
             means = [
                 np.mean([validation[key][f"seed-{seed}"][protocol][metric] for seed in SEEDS])
@@ -620,7 +713,7 @@ def plot_summary(comparison: dict[str, Any], output_dir: Path) -> None:
     grouped(SIZE_METRICS, "custom_bbox_area", "custom_crater_area_ap_ci.png", "Validation custom crater-area size AP")
 
     figure, axis = plt.subplots(figsize=(10, 5))
-    for method, key, color in (("Label-free hybrid", "per_seed", colors["label_free"]), ("Supervised", "supervised_per_seed", colors["supervised"])):
+    for method, key, color in (("Label-free", "per_seed", colors["label_free"]), ("Supervised", "supervised_per_seed", colors["supervised"])):
         for seed in SEEDS:
             axis.plot(METRICS, [validation[key][f"seed-{seed}"]["standard_coco"][metric] for metric in METRICS], "o-", alpha=0.35, color=color, label=f"{method} seed {seed}" if seed == 0 else None)
         means = [np.mean([validation[key][f"seed-{seed}"]["standard_coco"][metric] for seed in SEEDS]) for metric in METRICS]
@@ -687,7 +780,12 @@ def main() -> None:
     plot_latitude(latitude_report, output / "plots")
     plot_curves(
         gt,
-        {"label_free_hybrid": lf_val_predictions, "supervised": sup_val_predictions},
+        {"label_free": lf_val_predictions, "supervised": sup_val_predictions},
+        output / "plots",
+    )
+    plot_greedy_iou_curves(
+        gt,
+        {"label_free": lf_val_predictions, "supervised": sup_val_predictions},
         output / "plots",
     )
     bootstrap_operating(

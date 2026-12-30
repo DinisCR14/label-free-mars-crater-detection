@@ -1422,11 +1422,16 @@ The generated publication plots are:
 - `plots/paired_seed_differences.png`
 - `plots/ap_vs_iou_five_seed.png`
 - `plots/precision_recall_five_seed.png`
+- `plots/greedy_bbox_metrics_all_five_seed.png`
+- `plots/greedy_bbox_metrics_by_size_five_seed.png`
 - `plots/latitude_ap_ci.png`
 - `plots/latitude_ap50_ci.png`
 
-Plots distinguish individual seeds from five-seed means and show seed-level
-95% intervals where applicable.
+Plots use the method labels `Label-free` and `Supervised`, distinguish
+individual seeds from five-seed means, and show seed-level 95% intervals where
+applicable. The two greedy diagnostic figures place IoU threshold on the
+x-axis and precision, recall, and F1 on the y-axis, both overall and by
+custom crater size.
 
 The image-level uncertainty report is:
 
