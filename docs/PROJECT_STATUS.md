@@ -1413,6 +1413,17 @@ reported as empty rather than imputed. The label-free latitude values reuse
 the existing five-seed report, while supervised latitude values are computed
 from the stored supervised validation predictions on the same image mapping.
 
+The same latitude analysis is also computed once on the frozen locked-test
+predictions, without rerunning inference or using the results for tuning,
+checkpoint selection, or method changes:
+
+`/home/dcortereal/datasets/robustness/final-paper-analysis/latitude_test_comparison.json`
+
+The locked-test latitude plots are
+`plots/latitude_test_ap_ci.png` and `plots/latitude_test_ap50_ci.png`.
+They are descriptive final-test stratifications and must not be interpreted as
+a second model-selection step.
+
 The generated publication plots are:
 
 - `plots/overall_ap_ci.png`

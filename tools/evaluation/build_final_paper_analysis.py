@@ -230,11 +230,13 @@ def latitude_metrics(
     output: Path,
     *,
     existing_label_free: Path | None = None,
+    split_label: str = "validation",
 ) -> dict[str, Any]:
     gt = read_json(gt_path)
     result: dict[str, Any] = {
         "protocol": {
             "ground_truth": str(gt_path),
+            "split": split_label,
             "latitude_bands": [name for name, _, _ in BANDS],
             "size_protocols": ["standard_coco", "custom_bbox_area"],
             "operating_point": {"score_threshold": 0.50, "iou": 0.50, "max_detections": 100},
@@ -638,17 +640,24 @@ def plot_greedy_iou_curves(
         plt.close(figure)
 
 
-def plot_latitude(latitude: dict[str, Any], output_dir: Path) -> None:
+def plot_latitude(
+    latitude: dict[str, Any],
+    output_dir: Path,
+    *,
+    split_label: str = "Validation",
+    filename_prefix: str = "latitude",
+) -> None:
     """Plot latitude-band AP and fixed operating-point metrics."""
     output_dir.mkdir(parents=True, exist_ok=True)
     bands = [name for name, _, _ in BANDS]
     labels = [name.removeprefix("lat_").replace("_", " to ") for name in bands]
     colors = {"label_free": "#2563eb", "supervised": "#dc2626"}
     names = {"label_free": "Label-free", "supervised": "Supervised"}
-    latitude["methods"]["label_free"] = latitude["methods"].pop("label_free_hybrid")
+    if "label_free_hybrid" in latitude["methods"]:
+        latitude["methods"]["label_free"] = latitude["methods"].pop("label_free_hybrid")
     for metric, filename, title in (
-        ("AP", "latitude_ap_ci.png", "Validation AP by latitude band"),
-        ("AP50", "latitude_ap50_ci.png", "Validation AP50 by latitude band"),
+        ("AP", f"{filename_prefix}_ap_ci.png", f"{split_label} AP by latitude band"),
+        ("AP50", f"{filename_prefix}_ap50_ci.png", f"{split_label} AP50 by latitude band"),
     ):
         figure, axis = plt.subplots(figsize=(11, 5))
         x = np.arange(len(bands))
@@ -778,6 +787,22 @@ def main() -> None:
     )
     latitude_report = read_json(output / "latitude_validation_comparison.json")
     plot_latitude(latitude_report, output / "plots")
+    test_gt = lf / "seed-0" / "annotations" / "test_truegt_clipped.json"
+    lf_test_predictions = [lf / f"seed-{seed}" / "test-inference" / "inference" / "coco_instances_results.json" for seed in SEEDS]
+    sup_test_predictions = [sup / f"seed-{seed}" / "test-inference" / "inference" / "coco_instances_results.json" for seed in SEEDS]
+    latitude_metrics(
+        test_gt,
+        {"label_free": lf_test_predictions, "supervised": sup_test_predictions},
+        output / "latitude_test_comparison.json",
+        split_label="locked_test",
+    )
+    test_latitude_report = read_json(output / "latitude_test_comparison.json")
+    plot_latitude(
+        test_latitude_report,
+        output / "plots",
+        split_label="Locked-test",
+        filename_prefix="latitude_test",
+    )
     plot_curves(
         gt,
         {"label_free": lf_val_predictions, "supervised": sup_val_predictions},
